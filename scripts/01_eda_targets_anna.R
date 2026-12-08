@@ -46,3 +46,49 @@ ggplot(tracks, aes(n_ratings)) +
   theme_minimal()
 
 ggsave("figures/03_ratings_per_track.png", width = 6, height = 4, dpi = 150)
+
+library(lme4)
+
+decompose <- function(var) {
+  f <- as.formula(paste(var, "~ 1 + (1 | track_id) + (1 | listener_id)"))
+  m <- lmer(f, data = train)
+  vc <- as.data.frame(VarCorr(m))
+  vc$share <- round(vc$vcov / sum(vc$vcov), 3)
+  vc[, c("grp", "vcov", "share")]
+}
+
+decompose("valence")
+decompose("arousal")
+
+both <- bind_rows(train = train, test = test, .id = "set")
+
+cat_vars <- c("age_band", "gender_group", "occupation_group",
+              "nationality_group", "formative_years_region",
+              "music_origin", "lyrics_present")
+
+props <- both %>%
+  select(set, all_of(cat_vars)) %>%
+  mutate(across(-set, as.character)) %>%
+  pivot_longer(-set, names_to = "variable", values_to = "level") %>%
+  count(set, variable, level) %>%
+  group_by(set, variable) %>%
+  mutate(prop = n / sum(n)) %>%
+  ungroup()
+
+ggplot(props, aes(level, prop, fill = set)) +
+  geom_col(position = "dodge") +
+  facet_wrap(~variable, scales = "free_x") +
+  scale_fill_manual(values = c(train = "#2A6F8A", test = "#A0522D")) +
+  labs(x = NULL, y = "Proportion", fill = NULL) +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+ggsave("figures/04_train_vs_test_categorical.png", width = 10, height = 7, dpi = 150)
+
+both %>%
+  group_by(set) %>%
+  summarise(across(c(film_year, starts_with("gold_")), ~ mean(.x, na.rm = TRUE))) %>%
+  pivot_longer(-set) %>%
+  pivot_wider(names_from = set, values_from = value) %>%
+  mutate(diff = test - train) %>%
+  print(n = Inf)
