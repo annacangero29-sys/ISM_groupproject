@@ -92,3 +92,6 @@ both %>%
   pivot_wider(names_from = set, values_from = value) %>%
   mutate(diff = test - train) %>%
   print(n = Inf)
+
+ggplot(train, aes(age_band, valence)) + geom_boxplot(fill = "#EAF3F7") + theme_minimal()
+ggplot(train, aes(age_band, arousal)) + geom_boxplot(fill = "#EAF3F7") + theme_minimal()
