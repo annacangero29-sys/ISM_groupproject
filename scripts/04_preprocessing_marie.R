@@ -2,16 +2,17 @@
 ID_COLS     <- c("row_id", "track_id", "excerpt_id", "listener_id")
 TARGET_COLS <- c("valence", "arousal")
 
-# Similar features (correlation above 0.9). One feature per group stays,
-# these 9 are removed when drop_similar = TRUE.
+# Similar features (correlation above 0.9 in train, after the data fix).
+# One feature per group stays, these 11 are removed when drop_similar = TRUE.
 SIMILAR_FEATURES <- c(
-  "percussive_ratio", "harmonic_percussive_ratio",  # keep harmonic_ratio
-  "num_beats", "danceability",                      # keep bpm
-  "mfcc_accel",                                     # keep mfcc_motion
-  "timbre_stability",                               # keep repetition_contrast
-  "pitch_std",                                      # keep pitch_range
-  "vibrato_extent",                                 # keep pitch_range.1
-  "spectral_rolloff_mean"                           # keep zcr
+  "percussive_ratio", "harmonic_percussive_ratio",   # keep harmonic_ratio
+  "num_beats", "danceability",                       # keep bpm
+  "mfcc_accel", "timbre_stability",
+  "repetition_contrast",                             # keep mfcc_motion
+  "pitch_std",                                       # keep pitch_range
+  "vibrato_extent",                                  # keep pitch_range.1
+  "spectral_rolloff_mean",                           # keep zcr
+  "spectral_contrast_var"                            # keep mfcc_var_1
 )
 
 # Codes that are categories, not numbers
@@ -88,7 +89,7 @@ basic_steps <- function(data, drop_similar, onset_flag) {
 # ---- fit_preprocess: learn from the training rows ----------
 #
 # Switches:
-#   drop_similar  TRUE  = remove the 9 similar features
+#   drop_similar  TRUE  = remove the 11 similar features
 #   log_skewed    TRUE  = log-transform strongly skewed features
 #   onset_flag    TRUE  = add the 0/1 flag "onset_density at ceiling"
 #   mfcc_pca      TRUE  = replace the 26 MFCC columns by principal components
@@ -239,27 +240,27 @@ apply_preprocess <- function(data, prep) {
 # nothing happens when this file is loaded with source().
 
 if (FALSE) {
-
+  
   source("scripts/00_load_data.R")           # gives train and test
   source("scripts/04_preprocessing_marie.R") # gives the two functions
-
+  
   # 1. Learn from the training data, then apply to both
   prep    <- fit_preprocess(train)
   X_train <- apply_preprocess(train, prep)
   X_test  <- apply_preprocess(test,  prep)
-
+  
   # 2. Checks
   dim(X_train); dim(X_test)                 # same number of columns?
   identical(names(X_train), names(X_test))  # must be TRUE
   sum(is.na(X_train)); sum(is.na(X_test))   # both must be 0
   prep$log_cols                             # which features were log-transformed
-
+  
   # 3. The switches: "all features" versus "reduced"
   prep_all <- fit_preprocess(train, drop_similar = FALSE)
   ncol(apply_preprocess(train, prep_all))   # more columns
   prep_pca <- fit_preprocess(train, mfcc_pca = TRUE)
   ncol(apply_preprocess(train, prep_pca))   # fewer columns
-
+  
   # 4. As a model function for cv_score() (example: random forest)
   # library(ranger); library(tibble)
   # rf_model <- function(train_df, new_df) {
