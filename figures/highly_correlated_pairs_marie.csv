@@ -1,0 +1,17 @@
+"feature_1","feature_2","r"
+"repetition_contrast","timbre_stability",1
+"zcr","spectral_rolloff_mean",0.97
+"mfcc_motion","mfcc_accel",0.965
+"bpm","danceability",-0.964
+"mfcc_var_1","spectral_contrast_var",0.95
+"pitch_std","pitch_range",0.948
+"harmonic_ratio","percussive_ratio",-0.945
+"mfcc_motion","repetition_contrast",-0.943
+"mfcc_motion","timbre_stability",-0.943
+"pitch_range.1","vibrato_extent",0.94
+"bpm","num_beats",0.939
+"harmonic_ratio","harmonic_percussive_ratio",0.935
+"percussive_ratio","harmonic_percussive_ratio",-0.931
+"mfcc_accel","timbre_stability",-0.91
+"num_beats","danceability",-0.91
+"mfcc_accel","repetition_contrast",-0.909
