@@ -77,3 +77,49 @@ res_lm <- cv_score(linear_simple, train, folds_track)
 round(res_lm, 3)
 mean(res_lm)
 sd(res_lm)
+
+# Robustness check: folds grouped by listener (new listeners, seen tracks)
+folds_listener <- make_group_folds(train$listener_id, k = 5)
+tapply(train$listener_id, folds_listener, n_distinct)          # listeners per fold
+all(tapply(folds_listener, train$listener_id, n_distinct) == 1) # TRUE = no listener in two folds
+
+# For comparison only: ordinary CV with random rows (no grouping)
+set.seed(123)
+folds_random <- sample(rep(1:5, length.out = nrow(train)))
+
+# Same two models, three CV schemes
+fold_sets <- list(random_rows = folds_random,
+                  by_listener = folds_listener,
+                  by_track    = folds_track)
+
+compare_cv <- map_dfr(names(fold_sets), function(nm) {
+  s_mean <- cv_score(baseline_mean, train, fold_sets[[nm]])
+  s_lm   <- cv_score(linear_simple, train, fold_sets[[nm]])
+  tibble(cv            = nm,
+         mean_baseline = round(mean(s_mean), 3),
+         linear        = round(mean(s_lm), 3),
+         linear_sd     = round(sd(s_lm), 3))
+})
+compare_cv
+
+# Figure for the validation slide: three CV schemes, two models
+compare_long <- compare_cv %>%
+  select(cv, mean_baseline, linear) %>%
+  pivot_longer(-cv, names_to = "model", values_to = "score") %>%
+  mutate(cv    = factor(cv, levels = c("random_rows", "by_listener", "by_track"),
+                        labels = c("Random rows", "By listener", "By track")),
+         model = factor(model, levels = c("mean_baseline", "linear"),
+                        labels = c("Mean baseline", "Linear regression")))
+
+p_cv <- ggplot(compare_long, aes(cv, score, fill = model)) +
+  geom_col(position = position_dodge(0.75), width = 0.7) +
+  geom_text(aes(label = sprintf("%.3f", score)),
+            position = position_dodge(0.75), vjust = -0.4, size = 3) +
+  coord_cartesian(ylim = c(0.50, 0.60)) +
+  scale_fill_manual(values = c("grey70", "#2A6F8A")) +
+  labs(x = NULL, y = "CV score (lower is better)", fill = NULL) +
+  theme_minimal() +
+  theme(legend.position = "top")
+p_cv
+
+ggsave("figures/06_cv_schemes.png", p_cv, width = 5, height = 4, dpi = 200)

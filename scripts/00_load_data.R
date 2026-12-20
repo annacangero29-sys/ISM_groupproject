@@ -18,6 +18,12 @@ fix_data_errors <- function(df) {
 train <- fix_data_errors(train)
 test  <- fix_data_errors(test)   # no such values in test, applied for safety
 
+# One training row has no audio signal (rms = 0, 36 audio features exactly 0,
+# plus the two 1e9 values): its audio extraction failed, so it is removed.
+# The track keeps its other 7 rows.
+train <- train %>% filter(is.na(rms) | rms > 0)
+
 dim(train)
 dim(test)
 dim(sub)
+sum(test$rms == 0, na.rm = TRUE)   # test rows without audio signal (should be 0)
