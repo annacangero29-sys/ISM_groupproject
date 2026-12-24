@@ -46,3 +46,38 @@ results <- tibble(
   fold_sd  = round(c(sd(res_mean), sd(res_lm),
                      sd(res_pipe_reduced), sd(res_pipe_all)), 3))
 results
+
+# 4. Regularised regression (ridge, lasso, elastic net) with Marie's pipeline
+library(glmnet)
+
+# alpha = 0 ridge, 1 lasso, in between elastic net.
+# lambda (penalty strength) is chosen by an inner CV, grouped by track,
+# inside the training folds only (nested CV): the validation fold is never used.
+glmnet_pipe <- function(alpha, drop_similar = FALSE) {
+  function(train_df, new_df) {
+    prep  <- fit_preprocess(train_df, drop_similar = drop_similar)
+    X_tr  <- as.matrix(apply_preprocess(train_df, prep))
+    X_new <- as.matrix(apply_preprocess(new_df, prep))
+    inner <- make_group_folds(train_df$track_id, k = 5)   # inner folds by track
+    m_val <- cv.glmnet(X_tr, train_df$valence, alpha = alpha, foldid = inner)
+    m_aro <- cv.glmnet(X_tr, train_df$arousal, alpha = alpha, foldid = inner)
+    clip  <- function(x) pmin(pmax(x, -1), 1)
+    tibble(valence_hat = clip(as.numeric(predict(m_val, X_new, s = "lambda.min"))),
+           arousal_hat = clip(as.numeric(predict(m_aro, X_new, s = "lambda.min"))))
+  }
+}
+
+res_ridge <- cv_score(glmnet_pipe(alpha = 0),   train, folds_track)
+res_lasso <- cv_score(glmnet_pipe(alpha = 1),   train, folds_track)
+res_enet  <- cv_score(glmnet_pipe(alpha = 0.5), train, folds_track)
+
+results <- bind_rows(results, tibble(
+  model    = c("Ridge + pipeline", "Lasso + pipeline", "Elastic net (0.5) + pipeline"),
+  cv_score = round(c(mean(res_ridge), mean(res_lasso), mean(res_enet)), 3),
+  fold_sd  = round(c(sd(res_ridge), sd(res_lasso), sd(res_enet)), 3)))
+results
+
+# Fold by fold against the mean baseline (negative = better than the mean)
+round(rbind(ridge = res_ridge - res_mean,
+            lasso = res_lasso - res_mean,
+            enet  = res_enet  - res_mean), 3)
