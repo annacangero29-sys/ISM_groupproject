@@ -1,9 +1,29 @@
+# ------------------------------------------------------------
+# Preprocessing pipeline (outline 2.3 and 2.4) - Marie
+#
+# No extra packages needed. Loading this file with source() only
+# defines the functions, it does not run anything.
+#
+#   fit_preprocess(train, ...)    learns everything from the TRAINING rows
+#                                 (medians, most frequent categories,
+#                                 means, standard deviations, ...)
+#   apply_preprocess(data, prep)  applies exactly these learned values to
+#                                 any rows (training, validation or test)
+#
+# Inside the cross-validation: fit on the training fold only, then apply
+# to the validation fold (no leakage).
+# ------------------------------------------------------------
+
+
+# ---- Settings ----------------------------------------------
+
 # Columns that are never predictors
 ID_COLS     <- c("row_id", "track_id", "excerpt_id", "listener_id")
 TARGET_COLS <- c("valence", "arousal")
 
-# Similar features (correlation above 0.9 in train, after the data fix).
-# One feature per group stays, these 11 are removed when drop_similar = TRUE.
+# Similar features (correlation above 0.9 in train, 1293 rows, after the
+# data fixes). One feature per group stays, these 13 are removed when
+# drop_similar = TRUE.
 SIMILAR_FEATURES <- c(
   "percussive_ratio", "harmonic_percussive_ratio",   # keep harmonic_ratio
   "num_beats", "danceability",                       # keep bpm
@@ -12,7 +32,8 @@ SIMILAR_FEATURES <- c(
   "pitch_std",                                       # keep pitch_range
   "vibrato_extent",                                  # keep pitch_range.1
   "spectral_rolloff_mean",                           # keep zcr
-  "spectral_contrast_var"                            # keep mfcc_var_1
+  "spectral_contrast_var",                           # keep mfcc_var_1
+  "mfcc_mean_1", "spectral_complexity_mean"          # keep spectral_contrast_mean
 )
 
 # Codes that are categories, not numbers
@@ -89,7 +110,7 @@ basic_steps <- function(data, drop_similar, onset_flag) {
 # ---- fit_preprocess: learn from the training rows ----------
 #
 # Switches:
-#   drop_similar  TRUE  = remove the 11 similar features
+#   drop_similar  TRUE  = remove the 13 similar features
 #   log_skewed    TRUE  = log-transform strongly skewed features
 #   onset_flag    TRUE  = add the 0/1 flag "onset_density at ceiling"
 #   mfcc_pca      TRUE  = replace the 26 MFCC columns by principal components
@@ -132,7 +153,13 @@ fit_preprocess <- function(train, drop_similar = TRUE, log_skewed = TRUE,
       }
     }
   }
-  for (v in prep$log_cols) d[[v]] <- log1p(d[[v]])
+  # log(x + eps): eps is half of the smallest positive training value.
+  # (log1p does not help for very small values, because log(1 + x) is about x.)
+  prep$log_eps <- sapply(prep$log_cols, function(v) {
+    x <- d[[v]]
+    min(x[!is.na(x) & x > 0]) / 2
+  })
+  for (v in prep$log_cols) d[[v]] <- log(d[[v]] + prep$log_eps[[v]])
   
   # Missing values: median for numbers, most frequent value for categories
   prep$medians <- sapply(d[prep$num_cols], median, na.rm = TRUE)
@@ -210,7 +237,7 @@ apply_preprocess <- function(data, prep) {
   for (v in setdiff(c(prep$num_cols, prep$cat_cols), names(d))) d[[v]] <- NA
   if (length(prep$genres) > 0 && !("film_genres" %in% names(d))) d$film_genres <- NA
   
-  for (v in prep$log_cols) d[[v]] <- log1p(pmax(d[[v]], 0))
+  for (v in prep$log_cols) d[[v]] <- log(pmax(d[[v]], 0) + prep$log_eps[[v]])
   
   for (v in prep$num_cols) {
     d[[v]] <- as.numeric(d[[v]])

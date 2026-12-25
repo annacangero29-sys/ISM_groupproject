@@ -1,13 +1,11 @@
 "feature","share_missing"
-"pitch_mean",0.037
-"pitch_std",0.037
-"pitch_range",0.037
+"pitch_mean",0.036
+"pitch_std",0.036
+"pitch_range",0.036
 "pitch_range.1",0.004
 "vibrato_extent",0.004
 "chord_root",0.002
 "chord_type",0.002
-"repetition_contrast",0.001
-"timbre_stability",0.001
 "spectral_contrast_var",0.001
 "rms",0
 "zcr",0
@@ -55,6 +53,8 @@
 "self_similarity_var",0
 "mfcc_motion",0
 "mfcc_accel",0
+"repetition_contrast",0
+"timbre_stability",0
 "spectral_centroid_mean",0
 "spectral_centroid_var",0
 "spectral_rolloff_mean",0

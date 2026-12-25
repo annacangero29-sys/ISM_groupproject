@@ -212,3 +212,9 @@ if ("scale" %in% names(train)) {
 max(train$onset_density, na.rm = TRUE)            # highest value
 sum(train$onset_density >= 85, na.rm = TRUE)      # number of rows at 85 or more
 mean(train$onset_density >= 85, na.rm = TRUE)     # share of rows at 85 or more
+
+
+max(train$onset_density)
+sum(train$onset_density >= 85)
+sum(train$onset_density == max(train$onset_density))
+nrow(train)

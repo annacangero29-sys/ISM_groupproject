@@ -1,13 +1,11 @@
 "group","feature","share_missing"
-"Audio","pitch_mean",0.037
-"Audio","pitch_std",0.037
-"Audio","pitch_range",0.037
+"Audio","pitch_mean",0.036
+"Audio","pitch_std",0.036
+"Audio","pitch_range",0.036
 "Audio","pitch_range.1",0.004
 "Audio","vibrato_extent",0.004
 "Audio","chord_root",0.002
 "Audio","chord_type",0.002
-"Audio","repetition_contrast",0.001
-"Audio","timbre_stability",0.001
 "Audio","spectral_contrast_var",0.001
 "Audio","rms",0
 "Audio","zcr",0
@@ -55,6 +53,8 @@
 "Audio","self_similarity_var",0
 "Audio","mfcc_motion",0
 "Audio","mfcc_accel",0
+"Audio","repetition_contrast",0
+"Audio","timbre_stability",0
 "Audio","spectral_centroid_mean",0
 "Audio","spectral_centroid_var",0
 "Audio","spectral_rolloff_mean",0
