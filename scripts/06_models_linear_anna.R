@@ -81,3 +81,38 @@ results
 round(rbind(ridge = res_ridge - res_mean,
             lasso = res_lasso - res_mean,
             enet  = res_enet  - res_mean), 3)
+
+# 5. Separate vs joint prediction of valence and arousal
+# Joint model: family = "mgaussian" predicts both targets together,
+# with one lambda for both (chosen on the error of the two targets together).
+# With lasso, a feature is kept for both targets or for neither.
+glmnet_joint <- function(alpha, drop_similar = FALSE) {
+  function(train_df, new_df) {
+    prep  <- fit_preprocess(train_df, drop_similar = drop_similar)
+    X_tr  <- as.matrix(apply_preprocess(train_df, prep))
+    X_new <- as.matrix(apply_preprocess(new_df, prep))
+    Y     <- cbind(valence = train_df$valence, arousal = train_df$arousal)
+    inner <- make_group_folds(train_df$track_id, k = 5)    # inner folds by track
+    m     <- cv.glmnet(X_tr, Y, family = "mgaussian", alpha = alpha, foldid = inner)
+    pred  <- predict(m, X_new, s = "lambda.min")[, , 1]     # one column per target
+    clip  <- function(x) pmin(pmax(x, -1), 1)
+    tibble(valence_hat = clip(pred[, "valence"]),
+           arousal_hat = clip(pred[, "arousal"]))
+  }
+}
+
+res_ridge_joint <- cv_score(glmnet_joint(alpha = 0),   train, folds_track)
+res_lasso_joint <- cv_score(glmnet_joint(alpha = 1),   train, folds_track)
+res_enet_joint  <- cv_score(glmnet_joint(alpha = 0.5), train, folds_track)
+
+results <- bind_rows(results, tibble(
+  model    = c("Ridge joint + pipeline", "Lasso joint + pipeline",
+               "Elastic net (0.5) joint + pipeline"),
+  cv_score = round(c(mean(res_ridge_joint), mean(res_lasso_joint), mean(res_enet_joint)), 3),
+  fold_sd  = round(c(sd(res_ridge_joint), sd(res_lasso_joint), sd(res_enet_joint)), 3)))
+results
+
+# Fold by fold: joint minus separate (negative = joint is better)
+round(rbind(ridge = res_ridge_joint - res_ridge,
+            lasso = res_lasso_joint - res_lasso,
+            enet  = res_enet_joint  - res_enet), 3)
