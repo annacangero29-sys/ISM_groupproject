@@ -23,18 +23,23 @@ TARGET_COLS <- c("valence", "arousal")
 
 # Similar features (correlation above 0.9 in train, 1293 rows, after the
 # data fixes). One feature per group stays, these 13 are removed when
-# drop_similar = TRUE.
+# drop_similar = TRUE. The feature that stays is chosen WITHOUT the targets:
+# the one that is correlated above 0.9 with all others in its group, or the
+# first one in the data when that does not decide.
 SIMILAR_FEATURES <- c(
   "percussive_ratio", "harmonic_percussive_ratio",   # keep harmonic_ratio
   "num_beats", "danceability",                       # keep bpm
   "mfcc_accel", "timbre_stability",
   "repetition_contrast",                             # keep mfcc_motion
-  "pitch_std",                                       # keep pitch_range
+  "pitch_range",                                     # keep pitch_std
   "vibrato_extent",                                  # keep pitch_range.1
   "spectral_rolloff_mean",                           # keep zcr
   "spectral_contrast_var",                           # keep mfcc_var_1
   "mfcc_mean_1", "spectral_complexity_mean"          # keep spectral_contrast_mean
 )
+
+# Technical ceiling of onset_density (37.8% of the training rows)
+ONSET_CEILING <- 86.5
 
 # Codes that are categories, not numbers
 CODE_COLS <- c("key", "scale", "chord_root", "chord_type")
@@ -66,10 +71,11 @@ age_to_number <- function(x) {
   out
 }
 
-# "Drama, Comedy" -> c("Drama", "Comedy")
+# "Comedy Crime Drama" -> c("Comedy", "Crime", "Drama")
+# The genres are separated by spaces (or commas). "Sci-Fi" stays one word.
 split_genres <- function(x) {
-  lapply(strsplit(ifelse(is.na(x), "", as.character(x)), ","),
-         function(g) { g <- trimws(g); g[g != ""] })
+  lapply(strsplit(ifelse(is.na(x), "", as.character(x)), "[,[:space:]]+"),
+         function(g) g[g != ""])
 }
 
 # Turn a text into a safe column name
@@ -89,9 +95,11 @@ basic_steps <- function(data, drop_similar, onset_flag) {
     d$pitch_missing <- as.numeric(rowSums(is.na(d[pc])) > 0)
   }
   
-  # Flag: onset_density at its technical ceiling (85 or more)
+  # Flag: onset_density exactly at its technical ceiling (86.5).
+  # The measure is cut off there (censored); values below are real values.
   if (onset_flag && "onset_density" %in% names(d)) {
-    d$onset_at_max <- as.numeric(!is.na(d$onset_density) & d$onset_density >= 85)
+    d$onset_at_max <- as.numeric(!is.na(d$onset_density) &
+                                   d$onset_density >= ONSET_CEILING)
   }
   
   # Age band as an ordered number
@@ -112,7 +120,7 @@ basic_steps <- function(data, drop_similar, onset_flag) {
 # Switches:
 #   drop_similar  TRUE  = remove the 13 similar features
 #   log_skewed    TRUE  = log-transform strongly skewed features
-#   onset_flag    TRUE  = add the 0/1 flag "onset_density at ceiling"
+#   onset_flag    TRUE  = add the 0/1 flag "onset_density at ceiling (86.5)"
 #   mfcc_pca      TRUE  = replace the 26 MFCC columns by principal components
 #   scale         TRUE  = standardise all columns (mean 0, sd 1)
 
