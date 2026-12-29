@@ -116,3 +116,26 @@ results
 round(rbind(ridge = res_ridge_joint - res_ridge,
             lasso = res_lasso_joint - res_lasso,
             enet  = res_enet_joint  - res_enet), 3)
+
+# 6. Pipeline switches with the best model so far (ridge, joint)
+ridge_joint_switch <- function(drop_similar, log_skewed) {
+  function(train_df, new_df) {
+    prep  <- fit_preprocess(train_df, drop_similar = drop_similar, log_skewed = log_skewed)
+    X_tr  <- as.matrix(apply_preprocess(train_df, prep))
+    X_new <- as.matrix(apply_preprocess(new_df, prep))
+    Y     <- cbind(valence = train_df$valence, arousal = train_df$arousal)
+    inner <- make_group_folds(train_df$track_id, k = 5)
+    m     <- cv.glmnet(X_tr, Y, family = "mgaussian", alpha = 0, foldid = inner)
+    pred  <- predict(m, X_new, s = "lambda.min")[, , 1]
+    clip  <- function(x) pmin(pmax(x, -1), 1)
+    tibble(valence_hat = clip(pred[, "valence"]),
+           arousal_hat = clip(pred[, "arousal"]))
+  }
+}
+
+switches <- expand_grid(drop_similar = c(FALSE, TRUE), log_skewed = c(TRUE, FALSE))
+switch_scores <- map2(switches$drop_similar, switches$log_skewed,
+                      function(ds, ls) cv_score(ridge_joint_switch(ds, ls), train, folds_track))
+switches$cv_score <- round(sapply(switch_scores, mean), 3)
+switches$fold_sd  <- round(sapply(switch_scores, sd), 3)
+switches
