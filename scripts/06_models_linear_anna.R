@@ -139,3 +139,39 @@ switch_scores <- map2(switches$drop_similar, switches$log_skewed,
 switches$cv_score <- round(sapply(switch_scores, mean), 3)
 switches$fold_sd  <- round(sapply(switch_scores, sd), 3)
 switches
+
+# 7. Which features does the lasso keep? (fitted on the full training data)
+# Not for scoring: only to understand the model. Lambda chosen by track-grouped CV.
+prep_full <- fit_preprocess(train, drop_similar = FALSE)
+X_full    <- as.matrix(apply_preprocess(train, prep_full))
+
+lasso_val <- cv.glmnet(X_full, train$valence, alpha = 1, foldid = folds_track)
+lasso_aro <- cv.glmnet(X_full, train$arousal, alpha = 1, foldid = folds_track)
+
+# Non-zero coefficients, largest effect first (columns are standardised, so comparable)
+coef_table <- function(m) {
+  b <- coef(m, s = "lambda.min")
+  tibble(feature = rownames(b), coef = round(as.numeric(b), 3)) %>%
+    filter(feature != "(Intercept)", coef != 0) %>%
+    arrange(desc(abs(coef)))
+}
+lasso_coef_val <- coef_table(lasso_val)
+lasso_coef_aro <- coef_table(lasso_aro)
+
+nrow(lasso_coef_val); nrow(lasso_coef_aro)   # how many of the 144 features are kept
+print(lasso_coef_val, n = 15)
+print(lasso_coef_aro, n = 15)
+head(unique(train$film_genres), 10)   # how are genres written?
+prep_full$genres                       # which genre columns the pipeline creates
+
+# 8. Genres are separated by spaces, not commas: test a fixed split_genres
+# How many test rows have a genre combination known to the pipeline?
+mean(test$film_genres %in% prep_full$genres)
+
+
+prep_fix <- fit_preprocess(train, drop_similar = FALSE)
+prep_fix$genres                   # now single genres?
+
+res_ridge_joint_fix <- cv_score(glmnet_joint(alpha = 0), train, folds_track)
+round(c(old = mean(res_ridge_joint), fixed = mean(res_ridge_joint_fix)), 3)
+round(res_ridge_joint_fix - res_ridge_joint, 3)   # fold by fold (negative = fix is better)
